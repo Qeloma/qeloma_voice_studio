@@ -1,0 +1,48 @@
+import { Router } from 'express';
+import { config } from './config.js';
+import { verifyRequestUser } from './supabase-admin.js';
+import { mintLiveToken, isRateLimited } from './gemini-token.js';
+import { runCapability } from './voice-capability.js';
+
+export const v1Router = Router();
+
+// Auth is required whenever Supabase is configured (production); in
+// local/demo mode with no Supabase project it degrades to "anyone can use
+// this dev server" — matching the suite's "never require infra you haven't
+// configured" convention (see qelomalens DEPLOYMENT.md).
+v1Router.post('/session/token', async (req, res) => {
+  const user = await verifyRequestUser(req);
+  if (config.supabaseConfigured && !user) {
+    res.status(401).json({ error: 'Sign in required.' });
+    return;
+  }
+  if (isRateLimited(user?.id || req.ip || 'anon')) {
+    res.status(429).json({ error: 'Too many session requests. Try again shortly.' });
+    return;
+  }
+  if (!config.geminiApiKey) {
+    res.status(503).json({ error: 'GEMINI_API_KEY is not configured on the server.' });
+    return;
+  }
+  try {
+    const token = await mintLiveToken();
+    res.json(token);
+  } catch (e) {
+    res.status(502).json({ error: 'Could not mint a Live API token.' });
+  }
+});
+
+v1Router.post('/voice/capability', async (req, res) => {
+  const user = await verifyRequestUser(req);
+  if (config.supabaseConfigured && !user) {
+    res.status(401).json({ error: 'Sign in required.' });
+    return;
+  }
+  const { capability, args, document } = req.body || {};
+  if (typeof capability !== 'string') {
+    res.status(400).json({ error: 'capability is required.' });
+    return;
+  }
+  const result = await runCapability(capability, args || {}, document || null);
+  res.json(result);
+});
