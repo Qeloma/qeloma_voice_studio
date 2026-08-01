@@ -10,6 +10,7 @@ import { fetchLiveToken } from './session-token';
 import { analystSystemPrompt } from './persona';
 import { startSession, endSession, appendTurn } from './persistence';
 import { useDoc, useUI, useUser } from '@/state/store';
+import type { VoiceState } from '@/components/VoiceOrb';
 
 // Local-dev convenience only: a raw key here is inlined into the client
 // bundle by Vite's VITE_* convention. Never set this outside .env.local —
@@ -17,7 +18,14 @@ import { useDoc, useUI, useUser } from '@/state/store';
 // (src/lib/session-token.ts), which never exposes GEMINI_API_KEY.
 const DEV_KEY = import.meta.env.VITE_DEV_GEMINI_API_KEY as string | undefined;
 
+const LEVEL_THRESHOLD = 0.02; // below this, mic/output audio counts as silence
+const ERROR_RING_MS = 2500; // "brief danger ring" (UI spec §4)
+
 // Orchestrates a live voice session: mic -> model -> (tool calls -> Lens) -> speech.
+// Also derives the six-state voice model (UI spec §4: Idle / Listening /
+// Thinking / Grounding / Speaking / Error) that drives the VoiceOrb + status
+// line — the orb never hides Grounding, and the status line is always the
+// accessible mirror of whatever the orb is showing (UI spec §6.2).
 export function useVoiceSession() {
   const clientRef = useRef<LiveClient | null>(null);
   const recorderRef = useRef<AudioRecorder | null>(null);
@@ -25,15 +33,24 @@ export function useVoiceSession() {
   const sessionIdRef = useRef<string | null>(null);
   const inputBufRef = useRef('');
   const outputBufRef = useRef('');
-  const [volume, setVolume] = useState(0);
+  const errorTimerRef = useRef<number | null>(null);
+  const [micLevel, setMicLevel] = useState(0);
+  const [outputLevel, setOutputLevel] = useState(0);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const { setConnected, setStatus, connected } = useUI();
+  const { setConnected, connected } = useUI();
   const { name } = useUser();
   const docRef = useRef(useDoc.getState().doc);
-  const { setActiveCapability, pushResult } = useDoc();
+  const { activeCapability, setActiveCapability, pushResult } = useDoc();
 
   // keep a live ref to the current doc for tool calls
   useEffect(() => useDoc.subscribe((s) => (docRef.current = s.doc)), []);
+
+  function flagError(message: string) {
+    setErrorMessage(message);
+    if (errorTimerRef.current) window.clearTimeout(errorTimerRef.current);
+    errorTimerRef.current = window.setTimeout(() => setErrorMessage(null), ERROR_RING_MS);
+  }
 
   const connect = useCallback(async () => {
     const doc = useDoc.getState().doc;
@@ -46,7 +63,7 @@ export function useVoiceSession() {
         const brokered = await fetchLiveToken();
         client = new LiveClient(brokered.token, { apiVersion: brokered.apiVersion });
       } catch (e) {
-        setStatus(e instanceof Error ? e.message : 'Could not start a voice session.');
+        flagError(e instanceof Error ? e.message : 'Could not start a voice session.');
         return;
       }
     }
@@ -60,19 +77,16 @@ export function useVoiceSession() {
 
     const ctx = await audioContext({ id: 'ql-out', sampleRate: 24000 });
     const streamer = new AudioStreamer(ctx);
+    streamer.onLevel = setOutputLevel;
     streamerRef.current = streamer;
 
     client.on('open', async () => {
       setConnected(true);
-      setStatus('Connected — say hello');
       client.sendText('Greet the user briefly and say you can analyze a document they load.');
       sessionIdRef.current = await startSession(doc?.id || null);
     });
-    client.on('close', () => {
-      setConnected(false);
-      setStatus('Disconnected');
-    });
-    client.on('error', () => setStatus('Connection error'));
+    client.on('close', () => setConnected(false));
+    client.on('error', () => flagError('Connection error'));
     client.on('audio', (buf) => {
       streamer.resume();
       streamer.addPCM16(new Uint8Array(buf));
@@ -95,7 +109,6 @@ export function useVoiceSession() {
       for (const fc of call.functionCalls || []) {
         const cap = fc.name as CapabilityId;
         setActiveCapability(cap);
-        setStatus(`Grounding: ${cap}`);
         try {
           const result = await runCapability(cap, fc.args || {}, docRef.current);
           pushResult(result);
@@ -112,7 +125,6 @@ export function useVoiceSession() {
           });
         } finally {
           setActiveCapability(null);
-          setStatus('Connected');
         }
       }
     });
@@ -123,9 +135,9 @@ export function useVoiceSession() {
     const rec = new AudioRecorder(16000);
     recorderRef.current = rec;
     rec.on('data', (b64: string) => client.sendAudio(b64));
-    rec.on('volume', (v: number) => setVolume(v));
+    rec.on('volume', (v: number) => setMicLevel(v));
     await rec.start();
-  }, [name, setConnected, setStatus, setActiveCapability, pushResult]);
+  }, [name, setConnected, setActiveCapability, pushResult]);
 
   const disconnect = useCallback(() => {
     recorderRef.current?.stop();
@@ -135,13 +147,48 @@ export function useVoiceSession() {
     clientRef.current?.disconnect();
     clientRef.current = null;
     setConnected(false);
-    setVolume(0);
-    setStatus('Idle');
+    setMicLevel(0);
+    setOutputLevel(0);
     endSession(sessionIdRef.current);
     sessionIdRef.current = null;
-  }, [setConnected, setStatus]);
+  }, [setConnected]);
 
   useEffect(() => () => disconnect(), [disconnect]);
 
-  return { connect, disconnect, connected, volume };
+  useEffect(
+    () => () => {
+      if (errorTimerRef.current) window.clearTimeout(errorTimerRef.current);
+    },
+    []
+  );
+
+  // Priority mirrors the doc's own emphasis: an error is surfaced first,
+  // grounding must never be hidden behind mic/output noise, then whichever
+  // audio channel is actually active, else the model is composing.
+  let voiceState: VoiceState = 'idle';
+  let level = 0;
+  let statusText = 'The Qeloma analyst is ready. Load a document, then start talking.';
+
+  if (errorMessage) {
+    voiceState = 'error';
+    statusText = errorMessage;
+  } else if (connected) {
+    if (activeCapability) {
+      voiceState = 'grounding';
+      statusText = `Grounding: ${activeCapability}…`;
+    } else if (outputLevel > LEVEL_THRESHOLD) {
+      voiceState = 'speaking';
+      level = outputLevel;
+      statusText = 'Speaking…';
+    } else if (micLevel > LEVEL_THRESHOLD) {
+      voiceState = 'listening';
+      level = micLevel;
+      statusText = 'Listening…';
+    } else {
+      voiceState = 'thinking';
+      statusText = 'Thinking…';
+    }
+  }
+
+  return { connect, disconnect, connected, voiceState, level, statusText };
 }

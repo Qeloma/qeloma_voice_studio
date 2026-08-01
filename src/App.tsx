@@ -6,29 +6,21 @@ import AuthGate from './components/AuthGate';
 import History from './components/History';
 import DocumentLibrary from './components/DocumentLibrary';
 import { useVoiceSession } from './lib/use-voice-session';
-import { useUI, useUser, useDoc, useNav, useHealth } from './state/store';
+import { useUser, useNav, useHealth } from './state/store';
 
 function TalkScreen() {
-  const { connect, disconnect, connected, volume } = useVoiceSession();
-  const { status } = useUI();
+  const { connect, disconnect, connected, voiceState, level, statusText } = useVoiceSession();
   const { name, setName } = useUser();
-  const { activeCapability } = useDoc();
   const [editingName, setEditingName] = useState(!name);
 
   return (
     <div className="main">
       <div className="stage">
         <div className="orb-wrap">
-          <VoiceOrb volume={volume} active={connected} grounding={!!activeCapability} />
+          <VoiceOrb state={voiceState} level={level} />
         </div>
-        <div className="status-line" aria-live="polite">
-          {connected ? (
-            <>
-              Listening… <b>{status}</b>
-            </>
-          ) : (
-            'The Qeloma analyst is ready. Load a document, then start talking.'
-          )}
+        <div className={`status-line${voiceState === 'error' ? ' is-error' : ''}`} aria-live="polite">
+          {statusText}
         </div>
 
         {editingName ? (

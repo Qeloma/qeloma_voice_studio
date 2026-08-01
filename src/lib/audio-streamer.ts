@@ -9,6 +9,10 @@ export class AudioStreamer {
   private source?: AudioBufferSourceNode;
   private checkInterval: number | null = null;
   public onComplete: () => void = () => {};
+  // Fires with a 0..1-ish RMS amplitude per incoming chunk, so the UI can
+  // make the VoiceOrb react to the assistant's own speech (UI spec §4,
+  // "Speaking: core swells with output audio") — separate from mic volume.
+  public onLevel: (v: number) => void = () => {};
 
   constructor(public ctx: AudioContext) {
     this.gainNode = this.ctx.createGain();
@@ -19,9 +23,13 @@ export class AudioStreamer {
   addPCM16(chunk: Uint8Array) {
     const float32 = new Float32Array(chunk.length / 2);
     const dv = new DataView(chunk.buffer, chunk.byteOffset, chunk.byteLength);
+    let sumSquares = 0;
     for (let i = 0; i < float32.length; i++) {
-      float32[i] = dv.getInt16(i * 2, true) / 32768;
+      const sample = dv.getInt16(i * 2, true) / 32768;
+      float32[i] = sample;
+      sumSquares += sample * sample;
     }
+    this.onLevel(float32.length ? Math.sqrt(sumSquares / float32.length) : 0);
     this.queue.push(float32);
     if (!this.isPlaying) {
       this.isPlaying = true;
@@ -49,6 +57,7 @@ export class AudioStreamer {
     if (!this.queue.length && this.scheduledTime <= this.ctx.currentTime) {
       this.isPlaying = false;
       if (this.checkInterval) clearTimeout(this.checkInterval);
+      this.onLevel(0);
       this.onComplete();
     }
   }
@@ -61,6 +70,7 @@ export class AudioStreamer {
       this.source?.stop();
     } catch {}
     this.scheduledTime = 0;
+    this.onLevel(0);
   }
 
   async resume() {

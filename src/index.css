@@ -55,6 +55,29 @@
   }
 }
 
+/* Sharpen borders/muted text and add a visible focus ring when the user
+   asks the OS for more contrast (Build Prompt: "honor prefers-contrast"). */
+@media (prefers-contrast: more) {
+  :root {
+    --ql-border: #9B958C;
+    --ql-muted: #46464a;
+  }
+  :root[data-theme='dark'] {
+    --ql-border: #5C6E7E;
+    --ql-muted: #C7D0D8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      --ql-border: #5C6E7E;
+      --ql-muted: #C7D0D8;
+    }
+  }
+  :focus-visible {
+    outline: 2px solid var(--ql-accent);
+    outline-offset: 2px;
+  }
+}
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body, #root { height: 100%; }
 body {
@@ -88,7 +111,7 @@ body {
 .orb-wrap { width: 200px; height: 200px; display: grid; place-items: center; }
 
 .status-line { font-size: 13px; color: var(--ql-muted); text-align: center; min-height: 20px; }
-.status-line b { color: var(--ql-accent); font-weight: 600; }
+.status-line.is-error { color: var(--ql-danger); font-weight: 600; }
 
 /* Controls */
 .tray { display: flex; gap: 12px; align-items: center; }

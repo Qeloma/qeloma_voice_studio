@@ -9,8 +9,6 @@ interface UIState {
   setConnected: (v: boolean) => void;
   theme: ThemeMode;
   setTheme: (t: ThemeMode) => void;
-  status: string; // small status line
-  setStatus: (s: string) => void;
 }
 
 export const useUI = create<UIState>((set) => ({
@@ -28,8 +26,6 @@ export const useUI = create<UIState>((set) => ({
     }
     set({ theme: t });
   },
-  status: 'Idle',
-  setStatus: (s) => set({ status: s }),
 }));
 
 interface DocState {
