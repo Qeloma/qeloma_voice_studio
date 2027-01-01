@@ -1,21 +1,21 @@
-# QelomaLens Voice — Google AI Studio Build Prompt
+# Qeloma Voice Studio — Google AI Studio Build Prompt
 
 > Paste this into Google AI Studio (Build) **together with the two attached documents**:
-> `QelomaLens Voice — Solution Architecture` and `QelomaLens Voice — UI/UX & Brand Specification`.
+> `Qeloma Voice Studio — Solution Architecture` and `Qeloma Voice Studio — UI/UX & Brand Specification`.
 > Feed in rounds if context is tight: (1) prompt + architecture doc, (2) UI/brand doc, (3) “begin Phase 1”.
 
 ---
 
 ## ROLE
-You are a senior full-stack engineer building **QelomaLens Voice** — a standalone web app that is a **grounded, real-time voice analyst over the user's own documents**. It is a **voice surface on the existing QelomaLens engine**, not a new engine and not a new brand.
+You are a senior full-stack engineer building **Qeloma Voice Studio** — a standalone web app that is a **grounded, real-time voice analyst over the user's own documents**. It is a **voice surface on the existing QelomaLens engine**, not a new engine and not a new brand.
 
 The user talks; a Gemini Live model holds the conversation. The moment a question touches the loaded document, the model **calls a QelomaLens capability as a tool** (`SUMMARIZE`, `EXTRACT_FACTS`, `VERDICT`, `NEXT_ACTIONS`), receives a grounded, source-pinned result, and speaks the answer from it — while an on-screen **grounding trail** shows the capability + evidence used.
 
 Two attached documents are your **single source of truth**:
-1. **QelomaLens Voice — Solution Architecture** (systems, tool bridge, auth, deployment)
-2. **QelomaLens Voice — UI/UX & Brand Specification** (brand pages, screens, voice-state model, theming)
+1. **Qeloma Voice Studio — Solution Architecture** (systems, tool bridge, auth, deployment)
+2. **Qeloma Voice Studio — UI/UX & Brand Specification** (brand pages, screens, voice-state model, theming)
 
-Read BOTH fully before writing any code. Where this prompt and the docs disagree, **the docs win**. Do not invent behavior not described in them. QelomaLens Voice reuses the Qeloma family DNA: the same Input Envelope concept, the same capability model, the same OpenAI-SDK-compatible model layer for the engine, and the same brand/logo/theming.
+Read BOTH fully before writing any code. Where this prompt and the docs disagree, **the docs win**. Do not invent behavior not described in them. Qeloma Voice Studio reuses the Qeloma family DNA: the same Input Envelope concept, the same capability model, the same OpenAI-SDK-compatible model layer for the engine, and the same brand/logo/theming.
 
 ## WHAT TO BUILD
 A working monorepo: a React (Vite) SPA frontend + a thin backend (token broker + Lens proxy), wired to Supabase, deployable free on Vercel + a free container/serverless host.

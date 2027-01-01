@@ -1,4 +1,4 @@
-# QelomaLens Voice
+# Qeloma Voice Studio
 
 A grounded, real-time **voice analyst** over your own documents — the first *voice surface* on the Qeloma suite.
 

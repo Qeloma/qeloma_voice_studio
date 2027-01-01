@@ -1,9 +1,9 @@
 {
-  "name": "qeloma-voice",
+  "name": "qeloma-voice-studio",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "QelomaLens Voice — a grounded, real-time voice analyst over your own documents.",
+  "description": "Qeloma Voice Studio — a grounded, real-time voice analyst over your own documents.",
   "scripts": {
     "dev": "concurrently -n web,api -c blue,magenta \"npm:dev:web\" \"npm:dev:api\"",
     "dev:web": "vite",

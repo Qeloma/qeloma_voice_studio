@@ -1,4 +1,4 @@
-// QelomaLens Voice — audio context + base64 helpers
+// Qeloma Voice Studio — audio context + base64 helpers
 type GetAudioContextOptions = AudioContextOptions & { id?: string };
 
 const ctxMap: Map<string, AudioContext> = new Map();

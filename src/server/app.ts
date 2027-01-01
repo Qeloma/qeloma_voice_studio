@@ -1,4 +1,4 @@
-// The thin QelomaLens Voice backend: token broker + Lens proxy (Architecture
+// The thin Qeloma Voice Studio backend: token broker + Lens proxy (Architecture
 // §3, §5). Shared between local dev (src/server/dev-server.ts) and the
 // Vercel serverless entrypoint (api/index.ts).
 import express, { Express } from 'express';
@@ -24,7 +24,7 @@ export function createApp(): Express {
   app.get('/health', (req, res) => {
     res.json({
       status: 'ok',
-      service: 'QelomaLens Voice broker',
+      service: 'Qeloma Voice Studio broker',
       hasGeminiKey: Boolean(config.geminiApiKey),
       lensMode: config.lensMode,
       supabaseConfigured: config.supabaseConfigured,
